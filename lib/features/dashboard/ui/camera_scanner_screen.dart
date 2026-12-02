@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -47,7 +48,20 @@ class _CameraScannerScreenState extends State<CameraScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<DashboardBloc, DashboardState>(
+    return BlocConsumer<DashboardBloc, DashboardState>(
+      listenWhen: (prev, curr) =>
+          (prev.tapResult == null && curr.tapResult != null) ||
+          (prev.tapError == null && curr.tapError != null),
+      listener: (context, state) async {
+        if (state.tapResult != null) {
+          await SystemSound.play(SystemSoundType.click);
+          await HapticFeedback.mediumImpact();
+        } else if (state.tapError != null) {
+          await HapticFeedback.heavyImpact();
+          await Future.delayed(const Duration(milliseconds: 120));
+          await HapticFeedback.heavyImpact();
+        }
+      },
       builder: (context, state) {
         final hasResult = state.tapResult != null || state.tapError != null;
 

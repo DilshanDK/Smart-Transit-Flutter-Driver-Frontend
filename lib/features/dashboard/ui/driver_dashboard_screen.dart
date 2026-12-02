@@ -361,57 +361,137 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
             ),
           ).animate(delay: 100.ms).fade().slideY(begin: 0.1, end: 0),
 
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
+
+          // Today's Shift Earnings Summary Card
+          Builder(
+            builder: (_) {
+              final summary = state.dailySummary;
+              final earnings = (summary?['totalEarnings'] as num?)?.toDouble() ?? 0.0;
+              final totalTrips = (summary?['totalTrips'] as num?)?.toInt() ?? 0;
+              final activeTrips = (summary?['activeTrips'] as num?)?.toInt() ?? 0;
+              return Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E2E7),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Today's Shift Summary",
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Earnings',
+                            'LKR ${earnings.toStringAsFixed(2)}',
+                            isDark,
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Completed Trips',
+                            '$totalTrips',
+                            isDark,
+                          ),
+                        ),
+                        Expanded(
+                          child: _buildInfoItem(
+                            'Onboard',
+                            '$activeTrips',
+                            isDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ).animate(delay: 150.ms).fade().slideY(begin: 0.1, end: 0),
+
+          const SizedBox(height: 24),
 
           // Route Details Card
           if (isOnShift) ...[
             Text(
-              'Active Route details',
+              'Active Route Details',
               style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : Colors.black87),
             ).animate().fade(),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E2E7),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF28A745).withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.route_outlined, color: Color(0xFF28A745)),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          profile?.assignedRouteId == '593'
-                              ? 'Route 593 - Kandy to Matale'
-                              : 'Route ${profile?.assignedRouteId ?? 'Not Bound'} - Colombo to Horana',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          profile?.assignedRouteId == '593'
-                              ? 'Next Stop: Katugastota'
-                              : 'Next Stop: Nugegoda',
-                          style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white38 : Colors.black38),
-                        ),
-                      ],
+            Builder(
+              builder: (_) {
+                final route = state.routeDetails;
+                final routeId = profile?.assignedRouteId;
+                final startTerminal = route?['startTerminal']?.toString() ?? '';
+                final endTerminal = route?['endTerminal']?.toString() ?? '';
+                final routeName = route?['routeName']?.toString() ?? '';
+                final titleText = routeId == null || routeId.isEmpty
+                    ? 'Route Not Assigned'
+                    : (startTerminal.isNotEmpty && endTerminal.isNotEmpty
+                        ? 'Route $routeId - $startTerminal to $endTerminal'
+                        : (routeName.isNotEmpty ? 'Route $routeId - $routeName' : 'Route $routeId'));
+                final stops = route?['stops'];
+                String firstStopText = 'Live GPS active';
+                if (stops is List && stops.isNotEmpty && stops.first is Map) {
+                  final stopName = (stops.first as Map)['name']?.toString();
+                  if (stopName != null && stopName.isNotEmpty) {
+                    firstStopText = 'First Stop: $stopName (${stops.length} stops)';
+                  }
+                }
+
+                return Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E2E7),
                     ),
                   ),
-                ],
-              ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF28A745).withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.route_outlined, color: Color(0xFF28A745)),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              titleText,
+                              style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              firstStopText,
+                              style: GoogleFonts.inter(fontSize: 12, color: isDark ? Colors.white38 : Colors.black38),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ).animate(delay: 200.ms).fade().slideY(begin: 0.1, end: 0),
           ],
         ],

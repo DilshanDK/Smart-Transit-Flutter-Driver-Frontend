@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:geolocator/geolocator.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../core/network/api_client.dart';
@@ -34,10 +35,20 @@ class DriverTrackingService {
 
     _socket?.connect();
 
-    const locationSettings = LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
-    );
+    final LocationSettings locationSettings = Platform.isAndroid
+        ? AndroidSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 10,
+            foregroundNotificationConfig: const ForegroundNotificationConfig(
+              notificationTitle: 'Smart Transit Shift Active',
+              notificationText: 'Sharing live bus GPS location with passengers',
+              enableWakeLock: true,
+            ),
+          )
+        : const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            distanceFilter: 10,
+          );
 
     _positionSub?.cancel();
     _positionSub = Geolocator.getPositionStream(locationSettings: locationSettings).listen((position) {

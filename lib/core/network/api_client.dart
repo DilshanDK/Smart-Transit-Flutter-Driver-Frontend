@@ -2,14 +2,24 @@
 
 import 'package:dio/dio.dart';
 import 'dart:io';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../storage/secure_storage.dart';
 
 class ApiClient {
   late final Dio dio;
-  
-  // Default to hosted production backend API
-  static final String baseUrl = 'https://api.smart.transit.dilshandk.dev';
-  // static final String baseUrl = 'http://10.64.238.164:4000';
+
+  // Fallback to hosted production backend API when .env BACKEND_URL is absent
+  static const String fallbackBaseUrl = 'https://api.smart.transit.dilshandk.dev';
+
+  static String get baseUrl {
+    try {
+      final envUrl = dotenv.env['BACKEND_URL'];
+      if (envUrl != null && envUrl.isNotEmpty) {
+        return envUrl;
+      }
+    } catch (_) {}
+    return fallbackBaseUrl;
+  }
 
   ApiClient() {
     dio = Dio(BaseOptions(

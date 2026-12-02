@@ -17,7 +17,16 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     emit(state.copyWith(isLoading: true, clearError: true));
     try {
       final profile = await dashboardRepository.getProfile();
-      emit(state.copyWith(profile: profile, isLoading: false));
+      final results = await Future.wait([
+        dashboardRepository.getRouteDetails(profile.assignedRouteId),
+        dashboardRepository.getDailySummary(),
+      ]);
+      emit(state.copyWith(
+        profile: profile,
+        routeDetails: results[0],
+        dailySummary: results[1],
+        isLoading: false,
+      ));
     } catch (e) {
       emit(state.copyWith(
         error: e.toString().replaceAll('Exception: ', ''),
@@ -36,8 +45,17 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
       final updatedProfile = isOnShift
           ? await dashboardRepository.endShift()
           : await dashboardRepository.startShift(profile);
+      final results = await Future.wait([
+        dashboardRepository.getRouteDetails(updatedProfile.assignedRouteId),
+        dashboardRepository.getDailySummary(),
+      ]);
 
-      emit(state.copyWith(profile: updatedProfile, isShiftToggling: false));
+      emit(state.copyWith(
+        profile: updatedProfile,
+        routeDetails: results[0],
+        dailySummary: results[1],
+        isShiftToggling: false,
+      ));
     } catch (e) {
       emit(state.copyWith(
         error: e.toString().replaceAll('Exception: ', ''),
@@ -53,7 +71,8 @@ class DashboardBloc extends Bloc<DashboardEvent, DashboardState> {
     emit(state.copyWith(isTapProcessing: true, clearTapError: true, clearTapResult: true));
     try {
       final result = await dashboardRepository.processBoardingTap(event.token, event.mode);
-      emit(state.copyWith(tapResult: result, isTapProcessing: false));
+      final summary = await dashboardRepository.getDailySummary();
+      emit(state.copyWith(tapResult: result, dailySummary: summary, isTapProcessing: false));
     } catch (e) {
       emit(state.copyWith(
         tapError: e.toString().replaceAll('Exception: ', ''),

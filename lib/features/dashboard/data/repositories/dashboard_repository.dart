@@ -1,13 +1,63 @@
 import 'package:dio/dio.dart';
+import 'package:geolocator/geolocator.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/models/driver_models.dart';
 import '../../../../core/storage/secure_storage.dart';
 import 'package:smarttransit_flutter_driver/features/tracking/service/driver_tracking_service.dart';
 
+typedef TapLocationProvider =
+    Future<({double latitude, double longitude})> Function();
+
 class DashboardRepository {
   final ApiClient _apiClient = ApiClient();
   final DriverTrackingService _trackingService = DriverTrackingService();
+  final TapLocationProvider? _locationProvider;
   bool _isSyncing = false;
+
+  DashboardRepository({TapLocationProvider? locationProvider})
+      : _locationProvider = locationProvider;
+
+  Future<({double latitude, double longitude})> _resolveTapCoordinates() async {
+    if (_locationProvider != null) {
+      return _locationProvider();
+    }
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (serviceEnabled) {
+        var permission = await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.always ||
+            permission == LocationPermission.whileInUse) {
+          final position = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+              accuracy: LocationAccuracy.high,
+              timeLimit: Duration(seconds: 5),
+            ),
+          );
+          return (latitude: position.latitude, longitude: position.longitude);
+        }
+      }
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) {
+        return (latitude: lastKnown.latitude, longitude: lastKnown.longitude);
+      }
+    } catch (_) {
+      try {
+        final lastKnown = await Geolocator.getLastKnownPosition();
+        if (lastKnown != null) {
+          return (
+            latitude: lastKnown.latitude,
+            longitude: lastKnown.longitude,
+          );
+        }
+      } catch (_) {}
+    }
+
+    return (latitude: 6.9271, longitude: 79.8612);
+  }
 
   Future<DriverProfile> getProfile() async {
     try {
@@ -74,12 +124,13 @@ class DashboardRepository {
   }
 
   Future<Map<String, dynamic>> processBoardingTap(String token, String mode) async {
+    final coords = await _resolveTapCoordinates();
     try {
       final response = await _apiClient.dio.post('/journey/tap', data: {
         'token': token,
         'mode': mode,
-        'latitude': 6.9271, // Colombo default coordinates
-        'longitude': 79.8612,
+        'latitude': coords.latitude,
+        'longitude': coords.longitude,
       });
       if (response.statusCode == 200 || response.statusCode == 201) {
         _triggerBackgroundSync();
@@ -96,8 +147,8 @@ class DashboardRepository {
         final tapData = {
           'token': token,
           'mode': mode,
-          'latitude': 6.9271,
-          'longitude': 79.8612,
+          'latitude': coords.latitude,
+          'longitude': coords.longitude,
           'timestamp': DateTime.now().toIso8601String(),
         };
         await SecureStorage.addOfflineTap(tapData);
@@ -114,8 +165,8 @@ class DashboardRepository {
       final tapData = {
         'token': token,
         'mode': mode,
-        'latitude': 6.9271,
-        'longitude': 79.8612,
+        'latitude': coords.latitude,
+        'longitude': coords.longitude,
         'timestamp': DateTime.now().toIso8601String(),
       };
       await SecureStorage.addOfflineTap(tapData);
@@ -169,6 +220,28 @@ class DashboardRepository {
 
   void _triggerBackgroundSync() {
     syncOfflineTaps().catchError((_) {});
+  }
+
+  Future<Map<String, dynamic>?> getRouteDetails(String? routeId) async {
+    final cleanId = routeId?.trim().toUpperCase();
+    if (cleanId == null || cleanId.isEmpty) return null;
+    try {
+      final response = await _apiClient.dio.get('/routes/$cleanId');
+      if (response.statusCode == 200 && response.data is Map) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<Map<String, dynamic>?> getDailySummary() async {
+    try {
+      final response = await _apiClient.dio.get('/payment/driver/daily-summary');
+      if (response.statusCode == 200 && response.data is Map) {
+        return Map<String, dynamic>.from(response.data as Map);
+      }
+    } catch (_) {}
+    return null;
   }
 
   void stopTracking() {
